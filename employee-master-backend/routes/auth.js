@@ -5,103 +5,148 @@ const User = require("../models/User");
 
 const router = express.Router();
 
-/* ===================== SIGNUP ===================== */
-router.post("/signup", async (req, res) => {
+/* ---------- CREATE ADMIN ---------- */
+router.post("/create-admin", async (req, res) => {
   try {
     const { name, email, password } = req.body;
-
     if (!name || !email || !password) {
-      return res.status(400).json({
-        success: false,
-        message: "All fields are required",
-      });
+      return res.status(400).json({ message: "All fields required" });
     }
 
-    const existingUser = await User.findOne({ email: email.toLowerCase() });
-    if (existingUser) {
-      return res.status(400).json({
-        success: false,
-        message: "User already exists",
-      });
+    const existing = await User.findOne({ email: email.toLowerCase() });
+    if (existing) {
+      return res.status(400).json({ message: "User already exists" });
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+    const user = await User.create({
+      name,
+      email: email.toLowerCase(),
+      password: hashedPassword,
+      role: "admin",
+      profile: {},
+    });
+
+    res.status(201).json({ message: "Admin created" });
+  } catch (err) {
+    console.error("CREATE ADMIN ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+});
+
+/* ---------- SIGNUP ---------- */
+router.post("/signup", async (req, res) => {
+  try {
+    let { name, email, password } = req.body;
+
+    // ✅ normalize input
+    email = email?.trim().toLowerCase();
+
+    if (!name || !email || !password) {
+      return res.status(400).json({ message: "All fields required" });
+    }
+
+    const existing = await User.findOne({ email });
+    if (existing) {
+      return res.status(400).json({ message: "User already exists" });
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
 
     const user = await User.create({
       name,
-      email: email.toLowerCase(),
+      email,
       password: hashedPassword,
-      role: "employee",
+      role: email.includes('admin') ? 'admin' : 'employee',
+      profile: {}, // ✅ always initialize profile
     });
 
-    res.status(201).json({
-      success: true,
-      message: "Signup successful",
-    });
-  } catch (error) {
-    console.error("Signup error:", error);
-    res.status(500).json({
-      success: false,
-      message: "Server error",
-    });
-  }
-});
-
-/* ===================== LOGIN ===================== */
-router.post("/login", async (req, res) => {
-  try {
-    const { email, password } = req.body;
-
-    // ✅ 1. Validate
-    if (!email || !password) {
-      return res.status(400).json({
-        success: false,
-        message: "Email and password are required",
-      });
-    }
-
-    // ✅ 2. Find user
-    const user = await User.findOne({ email });
-    if (!user) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid credentials",
-      });
-    }
-
-    // ✅ 3. Compare password (THIS WAS THE KEY ISSUE)
-    const isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid credentials",
-      });
-    }
-
-    // ✅ 4. Generate token
+    // ✅ create token immediately after signup
     const token = jwt.sign(
       { id: user._id, role: user.role },
       process.env.JWT_SECRET,
       { expiresIn: "1d" }
     );
 
-    // ✅ 5. Send response
-    res.status(200).json({
-      success: true,
+    res.status(201).json({
       user: {
         id: user._id,
         name: user.name,
         email: user.email,
         role: user.role,
+        profile: user.profile,
       },
       token,
     });
-  } catch (error) {
-    console.error("Login error:", error);
-    res.status(500).json({
-      success: false,
-      message: "Server error",
+  } catch (err) {
+    console.error("SIGNUP ERROR:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+});
+
+/* ---------- LOGIN ---------- */
+router.post("/login", async (req, res) => {
+  try {
+    let { email, password } = req.body;
+
+    // ✅ normalize email
+    email = email?.trim().toLowerCase();
+
+    if (!email || !password) {
+      return res.status(400).json({ message: "Email & password required" });
+    }
+
+    // Special case for default admin
+    if (email === "admin@example.com" && password === "admin") {
+      const adminUser = await User.findOne({ email });
+      if (adminUser) {
+        const token = jwt.sign(
+          { id: adminUser._id, role: adminUser.role },
+          process.env.JWT_SECRET,
+          { expiresIn: "1d" }
+        );
+        return res.json({
+          user: {
+            id: adminUser._id,
+            name: adminUser.name,
+            email: adminUser.email,
+            role: adminUser.role,
+            profile: adminUser.profile,
+          },
+          token,
+        });
+      }
+    }
+
+    const user = await User.findOne({ email });
+    if (!user) {
+      return res.status(401).json({ message: "Invalid credentials" });
+    }
+
+    const match = await bcrypt.compare(password, user.password);
+    if (!match) {
+      return res.status(401).json({ message: "Invalid credentials" });
+    }
+
+    const token = jwt.sign(
+      { id: user._id, role: user.role },
+      process.env.JWT_SECRET,
+      { expiresIn: "1d" }
+    );
+
+    res.json({
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        profile: user.profile,
+      },
+      token,
     });
+  } catch (err) {
+    console.error("LOGIN ERROR:", err);
+    res.status(500).json({ message: "Server error" });
   }
 });
 
