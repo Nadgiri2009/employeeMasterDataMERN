@@ -127,17 +127,24 @@ trim:true, },
     }],
   },
   leaveBalance: {
+    // Service-Based Leaves
     earnedLeave: { type: Number, default: 15 },
     halfPayLeave: { type: Number, default: 20 },
+    commutedLeave: { type: Number, default: 0 },
+    leaveNotDue: { type: Number, default: 0 },
+    
+    // Personal & Family Leaves
     casualLeave: { type: Number, default: 8 },
     maternityLeave: { type: Number, default: 0 }, // for females
     paternityLeave: { type: Number, default: 0 }, // for males
     childCareLeave: { type: Number, default: 0 }, // for females
     studyLeave: { type: Number, default: 0 },
+    extraordinaryLeave: { type: Number, default: 0 },
+    
+    // Special & Injury-Related Leaves
     specialDisabilityLeave: { type: Number, default: 0 },
     hospitalLeave: { type: Number, default: 0 },
     quarantineLeave: { type: Number, default: 0 },
-    extraordinaryLeave: { type: Number, default: 0 },
   }
 }, { timestamps: true }   
 );

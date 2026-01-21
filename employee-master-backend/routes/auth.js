@@ -29,7 +29,7 @@ router.post("/create-admin", async (req, res) => {
 
     res.status(201).json({ message: "Admin created" });
   } catch (err) {
-    console.error("CREATE ADMIN ERROR:", err);
+    console.error("CREATE ADMIN ERROR:", err.message);
     res.status(500).json({ message: "Server error" });
   }
 });
@@ -38,9 +38,9 @@ router.post("/create-admin", async (req, res) => {
 router.post("/signup", async (req, res) => {
   try {
     let { name, email, password } = req.body;
-
-    // ✅ normalize input
     email = email?.trim().toLowerCase();
+
+    console.log("🔐 SIGNUP REQUEST:", { name, email, passwordLength: password?.length });
 
     if (!name || !email || !password) {
       return res.status(400).json({ message: "All fields required" });
@@ -48,20 +48,21 @@ router.post("/signup", async (req, res) => {
 
     const existing = await User.findOne({ email });
     if (existing) {
+      console.log("❌ User already exists:", email);
       return res.status(400).json({ message: "User already exists" });
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
-
     const user = await User.create({
       name,
       email,
       password: hashedPassword,
       role: email.includes('admin') ? 'admin' : 'employee',
-      profile: {}, // ✅ always initialize profile
+      profile: {},
     });
 
-    // ✅ create token immediately after signup
+    console.log("✅ User created:", { id: user._id, name, email, role: user.role });
+
     const token = jwt.sign(
       { id: user._id, role: user.role },
       process.env.JWT_SECRET,
@@ -79,8 +80,8 @@ router.post("/signup", async (req, res) => {
       token,
     });
   } catch (err) {
-    console.error("SIGNUP ERROR:", err);
-    res.status(500).json({ message: "Server error" });
+    console.error("❌ SIGNUP ERROR:", err.message);
+    res.status(500).json({ message: "Server error: " + err.message });
   }
 });
 
@@ -88,15 +89,14 @@ router.post("/signup", async (req, res) => {
 router.post("/login", async (req, res) => {
   try {
     let { email, password } = req.body;
-
-    // ✅ normalize email
     email = email?.trim().toLowerCase();
+
+    console.log("🔐 LOGIN REQUEST:", email);
 
     if (!email || !password) {
       return res.status(400).json({ message: "Email & password required" });
     }
 
-    // Special case for default admin
     if (email === "admin@example.com" && password === "admin") {
       const adminUser = await User.findOne({ email });
       if (adminUser) {
@@ -105,6 +105,7 @@ router.post("/login", async (req, res) => {
           process.env.JWT_SECRET,
           { expiresIn: "1d" }
         );
+        console.log("✅ Admin login successful");
         return res.json({
           user: {
             id: adminUser._id,
@@ -120,11 +121,13 @@ router.post("/login", async (req, res) => {
 
     const user = await User.findOne({ email });
     if (!user) {
+      console.log("❌ User not found:", email);
       return res.status(401).json({ message: "Invalid credentials" });
     }
 
     const match = await bcrypt.compare(password, user.password);
     if (!match) {
+      console.log("❌ Password mismatch for:", email);
       return res.status(401).json({ message: "Invalid credentials" });
     }
 
@@ -133,6 +136,8 @@ router.post("/login", async (req, res) => {
       process.env.JWT_SECRET,
       { expiresIn: "1d" }
     );
+
+    console.log("✅ User login successful:", email);
 
     res.json({
       user: {
@@ -145,8 +150,8 @@ router.post("/login", async (req, res) => {
       token,
     });
   } catch (err) {
-    console.error("LOGIN ERROR:", err);
-    res.status(500).json({ message: "Server error" });
+    console.error("❌ LOGIN ERROR:", err.message);
+    res.status(500).json({ message: "Server error: " + err.message });
   }
 });
 

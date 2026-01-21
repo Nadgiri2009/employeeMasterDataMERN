@@ -10,6 +10,21 @@ const leaveSchema = new mongoose.Schema({
     type: String,
     required: true,
     enum: [
+      // Camel case keys (for database storage)
+      'earnedLeave',
+      'halfPayLeave',
+      'commutedLeave',
+      'leaveNotDue',
+      'casualLeave',
+      'maternityLeave',
+      'paternityLeave',
+      'childCareLeave',
+      'studyLeave',
+      'extraordinaryLeave',
+      'specialDisabilityLeave',
+      'hospitalLeave',
+      'quarantineLeave',
+      // Display names (for backward compatibility)
       'Earned Leave',
       'Half Pay Leave',
       'Commuted Leave',
@@ -49,6 +64,12 @@ const leaveSchema = new mongoose.Schema({
   approvedBy: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User'
+  },
+  approvedAt: {
+    type: Date
+  },
+  rejectedAt: {
+    type: Date
   },
   comments: String
 }, { timestamps: true });
